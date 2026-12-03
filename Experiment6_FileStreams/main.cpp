@@ -8,7 +8,7 @@
 #include <windows.h>
 #endif
 
-// 普通辅助函数：只做控制台输入检查，不涉及文件流。
+// 普通辅助函数：只做控制台输入检查
 void discardInputLine()
 {
     char ch;
@@ -41,8 +41,8 @@ bool readAnswer(const char* prompt, double& value)
 {
     while (true)
     {
-        std::cout << prompt;
-        if (std::cin >> value)
+        std::cout << prompt;//
+        if (std::cin >> value)//键盘读取你输入的面积或周长。
         {
             bool wholeLine = true;
             char ch;
@@ -119,7 +119,7 @@ bool runUser(const UserStore& store, const std::string& username, UserProfile& p
                 double area, perimeter;
                 if (!readAnswer("请输入面积答案：", area)) return false;
                 if (!readAnswer("请输入周长答案：", perimeter)) return false;
-                bank.answerQuestion(i, area, perimeter);
+                bank.answerQuestion(i, area, perimeter);//行把用户的面积、周长答案交给题库，后面调用
             }
             if (!profile.recordPractice())
             {
@@ -160,7 +160,7 @@ int main()
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 #endif
-    std::srand(static_cast<unsigned int>(std::time(nullptr)));
+    std::srand(static_cast<unsigned int>(std::time(nullptr)));//处理菜单和输入。做完当前一轮后，触发历史归档和文件保存。
     std::cout << "========== 实验六 输入、输出流 ==========\n";
 
     UserStore store;
@@ -185,18 +185,29 @@ int main()
             continue;
         }
 
-        UserProfile profile;
-        if (choice == 1 && !store.createUser(username, profile))
+        std::unique_ptr<UserProfile> profile;
+        if (choice == 1)
         {
-            std::cout << "创建失败。用户名可能已存在，已有档案请选2进入。\n";
-            continue;
+            profile = std::make_unique<UserProfile>();
+            const auto result = store.createUser(username, *profile);
+            if (result != UserStore::CreateResult::Created)
+            {
+                std::cout << (result == UserStore::CreateResult::AlreadyExists
+                    ? "该用户名已有档案，请选2进入。\n"
+                    : "无法写入用户档案，请检查档案目录权限。\n");
+                continue;
+            }
         }
-        if (choice == 2 && !store.loadUser(username, profile))
+        else
         {
-            std::cout << "档案不存在或无法读取，请确认用户名及档案文件。\n";
-            continue;
+            profile = store.loadUser(username);//先读档案
+            if (!profile)
+            {
+                std::cout << "档案不存在或无法读取，请确认用户名及档案文件。\n";
+                continue;
+            }
         }
-        if (!runUser(store, username, profile)) break;
+        if (!runUser(store, username, *profile)) break;
     }
     std::cout << "本次练习结束，再见！\n";
     return 0;

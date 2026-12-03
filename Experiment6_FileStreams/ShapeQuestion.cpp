@@ -70,24 +70,35 @@ void ShapeQuestion::setUserAnswers(double areaAnswer, double perimeterAnswer)
     answered = true;
 }
 
+void ShapeQuestion::displayQuestion() const
+{
+    writeQuestion(std::cout);//题库通过基类指针调用 displayQuestion()，基类显示函数再调用各图形实现的 writeQuestion()，多态
+    std::cout << std::endl;
+}
+
 void ShapeQuestion::displayAnswerResult() const
 {
-    std::cout << std::fixed << std::setprecision(2);
+    writeAnswerResult(std::cout);
+}
+
+void ShapeQuestion::writeAnswerResult(std::ostream& output) const
+{
+    output << std::fixed << std::setprecision(2);
 
     if (!answered)
     {
-        std::cout << "状态：尚未作答" << std::endl;
+        output << "状态：尚未作答" << std::endl;
         return;
     }
 
-    std::cout << "面积：你的答案为 " << userAreaAnswer
-              << "，正确答案为 " << calculateArea()
-              << "，" << (isAreaAnswerCorrect() ? "回答正确" : "回答错误")
-              << std::endl;
-    std::cout << "周长：你的答案为 " << userPerimeterAnswer
-              << "，正确答案为 " << calculatePerimeter()
-              << "，" << (isPerimeterAnswerCorrect() ? "回答正确" : "回答错误")
-              << std::endl;
+    output << "面积：你的答案为 " << userAreaAnswer
+           << "，正确答案为 " << calculateArea()
+           << "，" << (isAreaAnswerCorrect() ? "回答正确" : "回答错误")
+           << std::endl;
+    output << "周长：你的答案为 " << userPerimeterAnswer
+           << "，正确答案为 " << calculatePerimeter()
+           << "，" << (isPerimeterAnswerCorrect() ? "回答正确" : "回答错误")
+           << std::endl;
 }
 
 void ShapeQuestion::save(std::ostream& output) const
@@ -209,7 +220,7 @@ double SquareQuestion::getSide() const
     return side;
 }
 
-double SquareQuestion::calculateArea() const
+double SquareQuestion::calculateArea() const//执行正方形面积公式
 {
     return side * side;
 }
@@ -219,10 +230,10 @@ double SquareQuestion::calculatePerimeter() const
     return 4.0 * side;
 }
 
-void SquareQuestion::displayQuestion() const
+void SquareQuestion::writeQuestion(std::ostream& output) const
 {
-    std::cout << "题目" << questionId << "：正方形边长为 " << side
-              << "，请计算面积和周长。" << std::endl;
+    output << "题目" << questionId << "：正方形边长为 " << side
+           << "，请计算面积和周长。";
 }
 
 RectangleQuestion::RectangleQuestion()
@@ -279,10 +290,10 @@ double RectangleQuestion::calculatePerimeter() const
     return 2.0 * (length + width);
 }
 
-void RectangleQuestion::displayQuestion() const
+void RectangleQuestion::writeQuestion(std::ostream& output) const
 {
-    std::cout << "题目" << questionId << "：长方形长为 " << length
-              << "，宽为 " << width << "，请计算面积和周长。" << std::endl;
+    output << "题目" << questionId << "：长方形长为 " << length
+           << "，宽为 " << width << "，请计算面积和周长。";
 }
 
 CircleQuestion::CircleQuestion()
@@ -317,7 +328,7 @@ double CircleQuestion::getRadius() const
     return radius;
 }
 
-double CircleQuestion::calculateArea() const
+double CircleQuestion::calculateArea() const//执行圆形面积公式
 {
     const double pi = 3.14159;
     return pi * radius * radius;
@@ -329,10 +340,10 @@ double CircleQuestion::calculatePerimeter() const
     return 2.0 * pi * radius;
 }
 
-void CircleQuestion::displayQuestion() const
+void CircleQuestion::writeQuestion(std::ostream& output) const
 {
-    std::cout << "题目" << questionId << "：圆的半径为 " << radius
-              << "，请计算面积和周长。圆周率取3.14159。" << std::endl;
+    output << "题目" << questionId << "：圆的半径为 " << radius
+           << "，请计算面积和周长。圆周率取3.14159。";
 }
 
 TriangleQuestion::TriangleQuestion()
@@ -402,11 +413,11 @@ double TriangleQuestion::calculatePerimeter() const
     return sideA + sideB + sideC;
 }
 
-void TriangleQuestion::displayQuestion() const
+void TriangleQuestion::writeQuestion(std::ostream& output) const
 {
-    std::cout << "题目" << questionId << "：三角形三边为 "
-              << sideA << "、" << sideB << "、" << sideC
-              << "，请计算面积和周长。" << std::endl;
+    output << "题目" << questionId << "：三角形三边为 "
+           << sideA << "、" << sideB << "、" << sideC
+           << "，请计算面积和周长。";
 }
 
 TrapezoidQuestion::TrapezoidQuestion()
@@ -473,10 +484,10 @@ double TrapezoidQuestion::calculatePerimeter() const
     return topBase + bottomBase + leftSide + rightSide;
 }
 
-void TrapezoidQuestion::displayQuestion() const
+void TrapezoidQuestion::writeQuestion(std::ostream& output) const
 {
-    std::cout << "题目" << questionId << "：梯形上底为 " << topBase
-              << "，下底为 " << bottomBase << "，高为 " << height
-              << "，两腰分别为 " << leftSide << "、" << rightSide
-              << "，请计算面积和周长。" << std::endl;
+    output << "题目" << questionId << "：梯形上底为 " << topBase
+           << "，下底为 " << bottomBase << "，高为 " << height
+           << "，两腰分别为 " << leftSide << "、" << rightSide
+           << "，请计算面积和周长。";
 }

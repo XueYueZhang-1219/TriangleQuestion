@@ -22,7 +22,7 @@ protected:
     virtual void writeShape(std::ostream& output) const = 0;
 
 public:
-    // 通过基类指针删除派生类对象，需要虚析构函数。
+    // 通过基类指针删除派生类对象，需要虚析构函数,虚析构能让实际派生类的析构函数先执行
     virtual ~ShapeQuestion();
 
     int getQuestionId() const;
@@ -33,20 +33,22 @@ public:
 
     void setUserAnswers(double areaAnswer, double perimeterAnswer);
     void displayAnswerResult() const;
+    void writeAnswerResult(std::ostream& output) const;
     void save(std::ostream& output) const;
     static std::unique_ptr<ShapeQuestion> load(std::istream& input);
 
     // 纯虚函数规定统一接口，由具体图形实现。
     virtual double calculateArea() const = 0;
     virtual double calculatePerimeter() const = 0;
-    virtual void displayQuestion() const = 0;
+    virtual void displayQuestion() const;
+    virtual void writeQuestion(std::ostream& output) const = 0;
 };
 
 // 正方形“是一个”图形题目，因此使用公有继承。
 class SquareQuestion : public ShapeQuestion
 {
 private:
-    double side;
+    double side;//外部通过 setSides() 修改边长，函数会先检查三角形是否合法
     void writeShape(std::ostream& output) const override;
 
 public:
@@ -58,7 +60,7 @@ public:
     double getSide() const;
     virtual double calculateArea() const;
     virtual double calculatePerimeter() const;
-    virtual void displayQuestion() const;
+    void writeQuestion(std::ostream& output) const override;
 };
 
 class RectangleQuestion : public ShapeQuestion
@@ -78,7 +80,7 @@ public:
     double getWidth() const;
     virtual double calculateArea() const;
     virtual double calculatePerimeter() const;
-    virtual void displayQuestion() const;
+    void writeQuestion(std::ostream& output) const override;
 };
 
 class CircleQuestion : public ShapeQuestion
@@ -96,7 +98,7 @@ public:
     double getRadius() const;
     virtual double calculateArea() const;
     virtual double calculatePerimeter() const;
-    virtual void displayQuestion() const;
+    void writeQuestion(std::ostream& output) const override;
 };
 
 class TriangleQuestion : public ShapeQuestion
@@ -120,7 +122,7 @@ public:
     double getSideC() const;
     virtual double calculateArea() const;
     virtual double calculatePerimeter() const;
-    virtual void displayQuestion() const;
+    void writeQuestion(std::ostream& output) const override;
 };
 
 class TrapezoidQuestion : public ShapeQuestion
@@ -153,7 +155,7 @@ public:
         double right);
     virtual double calculateArea() const;
     virtual double calculatePerimeter() const;
-    virtual void displayQuestion() const;
+    void writeQuestion(std::ostream& output) const override;
 };
 
 #endif

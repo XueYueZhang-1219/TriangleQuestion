@@ -27,15 +27,15 @@ inline void demonstrateVectorStorage()
     std::cout << "\n二、存指针：vector<ShapeQuestion*>\n";
     std::vector<ShapeQuestion*> pointers;
     ShapeQuestion* p = new SquareQuestion(201, 3);
-    pointers.push_back(p);
+    pointers.push_back(p);//把地址复制一份放进容器
     pointers.emplace_back(new CircleQuestion(202, 2));
     // 这里emplace_back构造的是指针元素；图形对象仍由new创建。
-    p->setUserAnswers(9, 12);
+    p->setUserAnswers(9, 12);//p 与容器中保存的指针指向同一个对象。通过 p 修改答案后，再通过容器访问，可以看到同一份答案状态。
     displayVectorSize(pointers);  // T = ShapeQuestion*。
     for (std::vector<ShapeQuestion*>::iterator it = pointers.begin();
          it != pointers.end(); ++it)
     {
-        (*it)->displayQuestion();
+        (*it)->displayQuestion();//*it 取出这一格里存的值。这个值的类型是 ShapeQuestion*;通过这个指针调用题目的显示函数。
         (*it)->displayAnswerResult();
         delete *it;
     }

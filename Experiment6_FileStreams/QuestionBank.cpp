@@ -13,23 +13,28 @@ int QuestionBank::getQuestionCount() const
 {
     return static_cast<int>(questions.size());
 }
+const ShapeQuestion* QuestionBank::questionAt(int position) const
+{
+    if (position < 1 || position > getQuestionCount()) return nullptr;//位置合法性，菜单位置从 1 开始，`vector` 下标从 0 开始
+    return questions[position - 1];
+}
 void QuestionBank::clearQuestions()
 {
     for (std::vector<ShapeQuestion*>::iterator it = questions.begin();
          it != questions.end(); ++it)
         delete *it; // 先释放题目；基类虚析构保证正确析构派生对象。
     questions.clear(); // 再清空指针元素，clear本身不会delete所指对象。
-    nextQuestionId = 1;
+    nextQuestionId = 1;//把下一题编号重置为 1
 }
 void QuestionBank::addRandomQuestion()
 {
     const int id = nextQuestionId;
     const int type = std::rand() % 5 + 1;
-    ShapeQuestion* question = 0;
+    ShapeQuestion* question = 0;//先声明一个基类指针
     if (type == 1)
     {
         const double side = std::rand() % 9 + 2;
-        question = new SquareQuestion(id, side);
+        question = new SquareQuestion(id, side);//基类指针指向一个正方形派生类对象
     }
     else if (type == 2)
     {
@@ -40,7 +45,7 @@ void QuestionBank::addRandomQuestion()
     else if (type == 3)
     {
         const double radius = std::rand() % 10 + 1;
-        question = new CircleQuestion(id, radius);
+        question = new CircleQuestion(id, radius);//基类指针指向一个圆形派生类对象
     }
     else if (type == 4)
     {
@@ -57,7 +62,7 @@ void QuestionBank::addRandomQuestion()
         const double leg = std::sqrt(halfDifference * halfDifference + height * height);
         question = new TrapezoidQuestion(id, top, bottom, height, leg, leg);
     }
-    questions.push_back(question);
+    questions.push_back(question);//复制对象地址，加入在容器
     nextQuestionId++;
 }
 void QuestionBank::generateRandomQuestions(int count)
@@ -68,19 +73,20 @@ void QuestionBank::generateRandomQuestions(int count)
 }
 bool QuestionBank::removeQuestion(int position)
 {
-    if (position < 1 || position > getQuestionCount()) return false;
-    std::vector<ShapeQuestion*>::iterator it = questions.begin() + (position - 1);
-    delete *it;
+    if (position < 1 || position > getQuestionCount()) return false;//检查位置合法
+    std::vector<ShapeQuestion*>::iterator it = questions.begin() + (position - 1);//(position - 1)容器下标从 0 开始,定位要删的元素
+    delete *it;//销毁实际题目,销毁指针所指的动态题目对象
     questions.erase(it);
-    // erase后原it及其后方迭代器失效，此处不再使用it。
+    // 删除保存地址的容器元素,移除容器中的指针元素，并让后续元素前移.原迭代器 it 已经失效，不要继续使用。`erase` 会返回后继元素的新迭代器
     return true;
 }
 void QuestionBank::displayQuestion(int position) const
 {
-    if (position < 1 || position > getQuestionCount()) return;
+    const ShapeQuestion* question = questionAt(position);//内部会先检查位置，再返回questions[position - 1]
+    if (!question) return;
     std::cout << std::defaultfloat << std::setprecision(8);
     std::cout << "[当前第" << position << "项] ";
-    questions[position - 1]->displayQuestion();
+    question->displayQuestion();//基类指针调用图形的显示函数
 }
 void QuestionBank::displayAllQuestions() const
 {
@@ -102,6 +108,18 @@ void QuestionBank::displayAllResults() const
         questions[i]->displayAnswerResult();
     }
 }
+PracticeScore QuestionBank::calculateScore() const
+{
+    PracticeScore score;
+    for (const ShapeQuestion* question : questions)
+    {
+        if (question->hasAnswered()) ++score.answeredCount;
+        if (question->isAreaAnswerCorrect()) ++score.correctParts;
+        if (question->isPerimeterAnswerCorrect()) ++score.correctParts;
+    }
+    return score;
+}
+
 void QuestionBank::displayScore() const
 {
     if (questions.empty())
@@ -109,20 +127,12 @@ void QuestionBank::displayScore() const
         std::cout << "题库为空，请先生成或追加题目。\n";
         return;
     }
-    int correctParts = 0;
-    int answeredCount = 0;
-    for (std::vector<ShapeQuestion*>::const_iterator it = questions.begin();
-         it != questions.end(); ++it)
-    {
-        if ((*it)->hasAnswered()) answeredCount++;
-        if ((*it)->isAreaAnswerCorrect()) correctParts++;
-        if ((*it)->isPerimeterAnswerCorrect()) correctParts++;
-    }
+    const PracticeScore score = calculateScore();
     const int count = getQuestionCount();
     std::cout << std::fixed << std::setprecision(2);
-    std::cout << "已作答：" << answeredCount << " / " << count << "道题。\n";
-    std::cout << "答对小问数：" << correctParts << " / " << count * 2 << "\n";
-    std::cout << "本次得分：" << correctParts * 100.0 / (count * 2) << "分。\n";
+    std::cout << "已作答：" << score.answeredCount << " / " << count << "道题。\n";
+    std::cout << "答对小问数：" << score.correctParts << " / " << count * 2 << "\n";
+    std::cout << "本次得分：" << score.correctParts * 100.0 / (count * 2) << "分。\n";
     std::cout << "每题面积、周长各占一小问；未答按错误计入。\n";
 }
 

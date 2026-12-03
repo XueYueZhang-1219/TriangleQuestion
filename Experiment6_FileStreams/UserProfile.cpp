@@ -5,12 +5,15 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <windows.h>
 
 namespace
 {
-    const char fileVersion[] = "TRIANGLE_QUESTION_LAB6_V1";
+    const char legacyVersion[] = "TRIANGLE_QUESTION_LAB6_V1";
+    const char fileVersion[] = "TRIANGLE_QUESTION_LAB6_V2";
+    const char endOfArchive[] = "END_PROFILE";
 }
 
 QuestionBank& UserProfile::getQuestionBank()
@@ -86,8 +89,13 @@ void UserProfile::displayWrongQuestions() const
 bool UserProfile::load(std::istream& input)
 {
     std::string version;
-    if (!(input >> version) || version != fileVersion || !currentBank.load(input))
+    if (!(input >> version) || (version != legacyVersion && version != fileVersion))
         return false;
+
+    const bool isVersioned = version == fileVersion;
+    if (isVersioned && (!(input >> snapshotSequence) || snapshotSequence == 0))
+        return false;
+    if (!currentBank.load(input)) return false;
 
     int recordCount;
     if (!(input >> recordCount) || recordCount < 0) return false;
@@ -101,13 +109,18 @@ bool UserProfile::load(std::istream& input)
             return false;
         history.push_back({ time, std::move(questions) });
     }
+    if (isVersioned)
+    {
+        std::string marker;
+        if (!(input >> marker) || marker != endOfArchive) return false;
+    }
     input >> std::ws;
     return input.eof() && !input.bad();
 }
 
-void UserProfile::save(std::ostream& output) const
+void UserProfile::save(std::ostream& output, std::uint64_t sequence) const
 {
-    output << fileVersion << '\n';
+    output << fileVersion << ' ' << sequence << '\n';
     currentBank.save(output);
     output << history.size() << '\n';
     for (const PracticeRecord& record : history)
@@ -115,6 +128,7 @@ void UserProfile::save(std::ostream& output) const
         output << std::quoted(record.time) << '\n';
         record.questions->save(output);
     }
+    output << endOfArchive << '\n';
 }
 
 UserStore::~UserStore()
@@ -155,39 +169,58 @@ std::wstring UserStore::getUserPath(const std::string& username) const
     return directory + L"\\user_" + std::wstring(username.begin(), username.end()) + L".dat";
 }
 
-bool UserStore::createUser(const std::string& username, const UserProfile& profile) const
+UserStore::CreateResult UserStore::createUser(const std::string& username,
+                                             UserProfile& profile) const
 {
     const std::wstring path = getUserPath(username);
-    if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES
-        || GetLastError() != ERROR_FILE_NOT_FOUND)
-        return false;
-    return saveUser(username, profile);
+    for (const std::wstring& candidate : { path, path + L".bak" })
+    {
+        if (GetFileAttributesW(candidate.c_str()) != INVALID_FILE_ATTRIBUTES)
+            return CreateResult::AlreadyExists;
+        if (GetLastError() != ERROR_FILE_NOT_FOUND)
+            return CreateResult::WriteFailed;
+    }
+    return saveUser(username, profile) ? CreateResult::Created : CreateResult::WriteFailed;
 }
 
-bool UserStore::loadUser(const std::string& username, UserProfile& profile) const
+std::unique_ptr<UserProfile> UserStore::readArchive(const std::wstring& path, bool isBackup)
 {
-    const std::wstring path = getUserPath(username);
-    std::ifstream input(path.c_str());
-    if (!input) return false;
-    const bool loaded = profile.load(input);
+    std::ifstream input(path.c_str());//读文件；打开已有档案准备读取。后面的profile->load(input) 从文件恢复题库和历史。
+    if (!input) return nullptr;
+    auto profile = std::make_unique<UserProfile>();
+    if (!profile->load(input)) return nullptr;
     input.close();
-    return loaded;
+    profile->lastSavedInBackup = isBackup;
+    return profile;
 }
 
-bool UserStore::saveUser(const std::string& username, const UserProfile& profile) const
+std::unique_ptr<UserProfile> UserStore::loadUser(const std::string& username) const
 {
     const std::wstring path = getUserPath(username);
-    const std::wstring temporary = path + L".tmp";
-    std::ofstream output(temporary.c_str());
+    auto primary = readArchive(path, false);
+    auto backup = readArchive(path + L".bak", true);
+    if (backup && (!primary || backup->snapshotSequence > primary->snapshotSequence))
+        return backup;
+    return primary;
+}
+
+bool UserStore::saveUser(const std::string& username, UserProfile& profile) const
+{
+    if (profile.snapshotSequence == (std::numeric_limits<std::uint64_t>::max)())
+        return false;
+    const auto nextSequence = profile.snapshotSequence + 1;
+    const bool saveInBackup = !profile.lastSavedInBackup;
+    std::wstring path = getUserPath(username);
+    if (saveInBackup) path += L".bak";
+
+    // 交替写入两份档案。即使这次写入中断，上一次完整档案仍可读取。
+    std::ofstream output(path.c_str());//写文件:创建档案，或生成题目、完成一轮答题等操作后保存。
     if (!output) return false;
-    profile.save(output);
+    profile.save(output, nextSequence);//把当前题库和历史写进去
     output.close();
+    if (!output) return false;
 
-    // 完整写入后再替换原文件，写入失败时可继续读取上次保存的内容。
-    if (output && MoveFileExW(temporary.c_str(), path.c_str(),
-                              MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        return true;
-
-    DeleteFileW(temporary.c_str());
-    return false;
+    profile.snapshotSequence = nextSequence;
+    profile.lastSavedInBackup = saveInBackup;
+    return true;
 }

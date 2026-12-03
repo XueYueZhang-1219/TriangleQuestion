@@ -4,6 +4,17 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+
+namespace
+{
+    bool isWrongQuestion(const ShapeQuestion& question)
+    {
+        // 面积和周长分别计分。已作答且错了其中任意一项，这道题就进入错题集。
+        return question.hasAnswered()
+            && (!question.isAreaAnswerCorrect() || !question.isPerimeterAnswerCorrect());
+    }
+}
+
 QuestionBank::QuestionBank()
     : bankName("小学数学几何图形题库"), nextQuestionId(1) {}
 QuestionBank::QuestionBank(const std::string& name)
@@ -141,8 +152,7 @@ int QuestionBank::getWrongQuestionCount() const
     int count = 0;
     for (const ShapeQuestion* question : questions)
     {
-        if (question->hasAnswered()
-            && (!question->isAreaAnswerCorrect() || !question->isPerimeterAnswerCorrect()))
+        if (isWrongQuestion(*question))
             ++count;
     }
     return count;
@@ -153,13 +163,28 @@ void QuestionBank::displayWrongQuestions() const
     for (int i = 0; i < getQuestionCount(); ++i)
     {
         const ShapeQuestion* question = questions[i];
-        if (question->hasAnswered()
-            && (!question->isAreaAnswerCorrect() || !question->isPerimeterAnswerCorrect()))
+        if (isWrongQuestion(*question))
         {
             displayQuestion(i + 1);
             question->displayAnswerResult();
         }
     }
+}
+
+std::unique_ptr<QuestionBank> QuestionBank::createWrongQuestionPractice(int position) const
+{
+    const ShapeQuestion* question = questionAt(position);
+    if (!question || !isWrongQuestion(*question)) return nullptr;
+
+    auto copy = question->copyForRetry();
+    if (!copy) return nullptr;
+
+    // 重练题库只有这一道题，保留原题号，按新一轮练习计分。
+    auto practice = std::make_unique<QuestionBank>("错题重练");
+    practice->nextQuestionId = nextQuestionId;
+    practice->questions.push_back(copy.get());
+    copy.release(); // 题目对象交给重练题库管理。
+    return practice;
 }
 
 void QuestionBank::save(std::ostream& output) const

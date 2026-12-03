@@ -35,7 +35,8 @@ inline void demonstrateVectorStorage()
     for (std::vector<ShapeQuestion*>::iterator it = pointers.begin();
          it != pointers.end(); ++it)
     {
-        (*it)->displayQuestion();//*it 取出这一格里存的值。这个值的类型是 ShapeQuestion*;通过这个指针调用题目的显示函数。
+        // *it 取出基类指针。两轮循环分别显示正方形和圆形。
+        (*it)->displayQuestion();
         (*it)->displayAnswerResult();
         delete *it;
     }

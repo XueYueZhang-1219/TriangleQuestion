@@ -38,6 +38,7 @@ public:
     void displayScore() const;
     int getWrongQuestionCount() const;
     void displayWrongQuestions() const;
+    std::unique_ptr<QuestionBank> createWrongQuestionPractice(int position) const;
     void save(std::ostream& output) const;
     bool load(std::istream& input);
 };

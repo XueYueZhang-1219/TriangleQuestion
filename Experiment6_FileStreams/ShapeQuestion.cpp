@@ -3,6 +3,8 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <limits>
+#include <sstream>
 
 ShapeQuestion::ShapeQuestion()
     : questionId(0),
@@ -105,7 +107,7 @@ void ShapeQuestion::save(std::ostream& output) const
 {
     output << questionId << ' ' << answered << ' '
            << userAreaAnswer << ' ' << userPerimeterAnswer << ' ';
-    writeShape(output);
+    writeShape(output); // 写图形类型和尺寸，用于恢复对象；writeQuestion() 输出可读的题干。
     output << '\n';
 }
 
@@ -160,6 +162,17 @@ std::unique_ptr<ShapeQuestion> ShapeQuestion::load(std::istream& input)
 
     if (wasAnswered) question->setUserAnswers(area, perimeter);
     return question;
+}
+
+std::unique_ptr<ShapeQuestion> ShapeQuestion::copyForRetry() const
+{
+    // 用同一套读写函数复制图形类型和尺寸，再把新对象设为尚未作答。
+    std::stringstream data;
+    data.precision(std::numeric_limits<double>::max_digits10);
+    save(data);
+    auto copy = load(data);
+    if (copy) copy->setBasicInformation(questionId, shapeName);
+    return copy;
 }
 
 void SquareQuestion::writeShape(std::ostream& output) const

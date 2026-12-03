@@ -36,6 +36,7 @@ public:
     void writeAnswerResult(std::ostream& output) const;
     void save(std::ostream& output) const;
     static std::unique_ptr<ShapeQuestion> load(std::istream& input);
+    std::unique_ptr<ShapeQuestion> copyForRetry() const;
 
     // 纯虚函数规定统一接口，由具体图形实现。
     virtual double calculateArea() const = 0;

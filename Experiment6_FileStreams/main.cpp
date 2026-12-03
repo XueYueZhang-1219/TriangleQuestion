@@ -41,8 +41,8 @@ bool readAnswer(const char* prompt, double& value)
 {
     while (true)
     {
-        std::cout << prompt;//
-        if (std::cin >> value)//键盘读取你输入的面积或周长。
+        std::cout << prompt;
+        if (std::cin >> value) // 从控制台读取面积或周长。
         {
             bool wholeLine = true;
             char ch;
@@ -70,7 +70,7 @@ bool runUser(const UserStore& store, const std::string& username, UserProfile& p
         std::cout << "\n1.生成新练习（替换全部题目）\n2.开始或重新答题\n"
                   << "3.查看题目\n4.回看答案\n5.查看成绩\n6.追加一道随机题\n"
                   << "7.删除指定位置题目\n8.清空当前题库\n9.对象与指针存储对比演示\n"
-                  << "10.查看练习历史\n11.查看错题集\n12.注销并切换用户\n0.退出程序\n";
+                  << "10.查看练习历史\n11.查看错题集或重做错题\n12.注销并切换用户\n0.退出程序\n";
         int choice;
         if (!readInteger("请选择0到12：", 0, 12, choice) || choice == 0) return false;
         if (choice == 12) return true;
@@ -100,6 +100,7 @@ bool runUser(const UserStore& store, const std::string& username, UserProfile& p
         else if (choice == 9) demonstrateVectorStorage();
         else if (choice == 10)
         {
+            // 菜单 3 展示当前题库。菜单 10 通过练习序号回看以前完成的记录。
             profile.displayHistory();
             if (profile.getHistoryCount() == 0) continue;
 
@@ -108,7 +109,48 @@ bool runUser(const UserStore& store, const std::string& username, UserProfile& p
                              profile.getHistoryCount(), position)) return false;
             profile.displayRecord(position);
         }
-        else if (choice == 11) profile.displayWrongQuestions();
+        else if (choice == 11)
+        {
+            if (!profile.displayWrongQuestions()) continue;
+
+            int recordPosition;
+            if (!readInteger("输入错题所在的练习序号（0返回）：", 0,
+                             profile.getHistoryCount(), recordPosition)) return false;
+            if (recordPosition == 0) continue;
+            const QuestionBank* record = profile.getPracticeQuestions(recordPosition);
+            if (!record || record->getWrongQuestionCount() == 0)
+            {
+                std::cout << "这次练习没有错题。\n";
+                continue;
+            }
+
+            int questionPosition;
+            if (!readInteger("输入错题位置（按方括号中的第几项，0返回）：", 0,
+                             record->getQuestionCount(), questionPosition)) return false;
+            if (questionPosition == 0) continue;
+            auto retry = record->createWrongQuestionPractice(questionPosition);
+            if (!retry)
+            {
+                std::cout << "这个位置没有可重做的错题，请按错题集中的位置选择。\n";
+                continue;
+            }
+
+            // 重练答案只写入复制出的题目，再作为新的历史记录保存。
+            std::cout << "\n========== 错题重练 ==========\n";
+            retry->displayQuestion(1);
+            double area, perimeter;
+            if (!readAnswer("请输入面积答案：", area)) return false;
+            if (!readAnswer("请输入周长答案：", perimeter)) return false;
+            retry->answerQuestion(1, area, perimeter);
+            if (!profile.recordPractice(*retry))
+            {
+                std::cout << "无法生成错题重练记录。\n";
+                continue;
+            }
+            retry->displayAllResults();
+            retry->displayScore();
+            changed = true;
+        }
         else if (bank.getQuestionCount() == 0)
             std::cout << "请先生成或追加题目。\n";
         else if (choice == 2)
@@ -119,7 +161,7 @@ bool runUser(const UserStore& store, const std::string& username, UserProfile& p
                 double area, perimeter;
                 if (!readAnswer("请输入面积答案：", area)) return false;
                 if (!readAnswer("请输入周长答案：", perimeter)) return false;
-                bank.answerQuestion(i, area, perimeter);//行把用户的面积、周长答案交给题库，后面调用
+                bank.answerQuestion(i, area, perimeter); // 整轮答题遍历当前题库的每一道题。
             }
             if (!profile.recordPractice())
             {
@@ -151,6 +193,7 @@ bool runUser(const UserStore& store, const std::string& username, UserProfile& p
             return true;
         }
         if (choice == 2 && changed) std::cout << "本次练习已保存到个人历史。\n";
+        if (choice == 11 && changed) std::cout << "错题重练已保存到个人历史。\n";
     }
 }
 
@@ -160,7 +203,7 @@ int main()
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 #endif
-    std::srand(static_cast<unsigned int>(std::time(nullptr)));//处理菜单和输入。做完当前一轮后，触发历史归档和文件保存。
+    std::srand(static_cast<unsigned int>(std::time(nullptr))); // 为随机生成题目设置种子。
     std::cout << "========== 实验六 输入、输出流 ==========\n";
 
     UserStore store;

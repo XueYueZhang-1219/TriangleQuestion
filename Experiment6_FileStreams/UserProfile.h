@@ -27,10 +27,12 @@ private:
 public:
     QuestionBank& getQuestionBank();
     bool recordPractice();
+    bool recordPractice(const QuestionBank& bank);
     int getHistoryCount() const;
+    const QuestionBank* getPracticeQuestions(int position) const;
     void displayHistory() const;
     void displayRecord(int position) const;
-    void displayWrongQuestions() const;
+    bool displayWrongQuestions() const;
 };
 
 class UserStore

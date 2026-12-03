@@ -23,6 +23,11 @@ QuestionBank& UserProfile::getQuestionBank()
 
 bool UserProfile::recordPractice()
 {
+    return recordPractice(currentBank);
+}
+
+bool UserProfile::recordPractice(const QuestionBank& bank)
+{
     const std::time_t now = std::time(nullptr);
     std::tm localTime{};
     if (localtime_s(&localTime, &now) != 0) return false;
@@ -30,9 +35,9 @@ bool UserProfile::recordPractice()
     std::ostringstream timeText;
     timeText << std::put_time(&localTime, "%Y-%m-%d %H:%M:%S");
 
-    // 用与文件相同的读写格式复制题库，历史记录独立保存当时的题目和答案。
+    // stringstream 在内存中读写。复制出来的题库保留当时的题目和答案。
     std::stringstream snapshot;
-    currentBank.save(snapshot);
+    bank.save(snapshot);
     auto questions = std::make_unique<QuestionBank>();
     if (!questions->load(snapshot)) return false;
     history.push_back({ timeText.str(), std::move(questions) });
@@ -42,6 +47,12 @@ bool UserProfile::recordPractice()
 int UserProfile::getHistoryCount() const
 {
     return static_cast<int>(history.size());
+}
+
+const QuestionBank* UserProfile::getPracticeQuestions(int position) const
+{
+    if (position < 1 || position > getHistoryCount()) return nullptr;
+    return history[position - 1].questions.get();
 }
 
 void UserProfile::displayHistory() const
@@ -69,8 +80,9 @@ void UserProfile::displayRecord(int position) const
     record.questions->displayAllResults();
 }
 
-void UserProfile::displayWrongQuestions() const
+bool UserProfile::displayWrongQuestions() const
 {
+    // 历史档案保存整轮练习，错题集是在查看时从各轮记录中筛出的。
     bool hasWrongQuestions = false;
     for (int i = 0; i < getHistoryCount(); ++i)
     {
@@ -84,6 +96,7 @@ void UserProfile::displayWrongQuestions() const
     }
 
     if (!hasWrongQuestions) std::cout << "你的错题集目前为空。\n";
+    return hasWrongQuestions;
 }
 
 bool UserProfile::load(std::istream& input)
@@ -185,7 +198,7 @@ UserStore::CreateResult UserStore::createUser(const std::string& username,
 
 std::unique_ptr<UserProfile> UserStore::readArchive(const std::wstring& path, bool isBackup)
 {
-    std::ifstream input(path.c_str());//读文件；打开已有档案准备读取。后面的profile->load(input) 从文件恢复题库和历史。
+    std::ifstream input(path.c_str()); // ifstream 打开已有档案，下面的 load 读回题库和历史。
     if (!input) return nullptr;
     auto profile = std::make_unique<UserProfile>();
     if (!profile->load(input)) return nullptr;
@@ -199,6 +212,7 @@ std::unique_ptr<UserProfile> UserStore::loadUser(const std::string& username) co
     const std::wstring path = getUserPath(username);
     auto primary = readArchive(path, false);
     auto backup = readArchive(path + L".bak", true);
+    // 两份都读成功时取保存序号较大的版本；读坏的一份返回空指针。
     if (backup && (!primary || backup->snapshotSequence > primary->snapshotSequence))
         return backup;
     return primary;
@@ -214,7 +228,7 @@ bool UserStore::saveUser(const std::string& username, UserProfile& profile) cons
     if (saveInBackup) path += L".bak";
 
     // 交替写入两份档案。即使这次写入中断，上一次完整档案仍可读取。
-    std::ofstream output(path.c_str());//写文件:创建档案，或生成题目、完成一轮答题等操作后保存。
+    std::ofstream output(path.c_str()); // ofstream 打开磁盘档案，下面的 save 才写入内容。
     if (!output) return false;
     profile.save(output, nextSequence);//把当前题库和历史写进去
     output.close();
